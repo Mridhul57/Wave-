@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="monitor-container">
+    <div class="control-panel card">
+        <h2><i class="fa-solid fa-sliders"></i> Input Parameters</h2>
+        <div class="input-group">
+            <label>
+                <span>Vibration (mm/s)</span>
+                <span id="vib-val" class="value-display">0.0</span>
+            </label>
+            <input type="range" id="vib-slider" min="0" max="10" step="0.1" value="2.0">
+            <div class="range-labels">
+                <span>0</span>
+                <span>Critical (5+)</span>
+                <span>10</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>
+                <span>Temperature (°C)</span>
+                <span id="temp-val" class="value-display">20.0</span>
+            </label>
+            <input type="range" id="temp-slider" min="20" max="150" step="1" value="50">
+            <div class="range-labels">
+                <span>20</span>
+                <span>Critical (80+)</span>
+                <span>150</span>
+            </div>
+        </div>
+
+        <button id="analyze-btn" class="primary-btn">
+            <i class="fa-solid fa-microchip"></i> Run Diagnostics
+        </button>
+    </div>
+
+    <div class="results-panel">
+        <div class="status-card card" id="result-card">
+            <h3>Machine Condition</h3>
+            <div class="status-display waiting">
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+                <span id="status-text">Ready to Analyze</span>
+            </div>
+            <div class="details">
+                <p><strong>Reason:</strong> <span id="reason-text">-</span></p>
+                <p><strong>Model Confidence:</strong> <span id="conf-text">-</span></p>
+            </div>
+        </div>
+
+        <div class="chart-card card">
+            <h3>Live Metrics</h3>
+            <canvas id="sensorChart"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('page-title').textContent = "Sensor Monitoring";
+
+    const vibSlider = document.getElementById('vib-slider');
+    const tempSlider = document.getElementById('temp-slider');
+    const vibVal = document.getElementById('vib-val');
+    const tempVal = document.getElementById('temp-val');
+    const btn = document.getElementById('analyze-btn');
+    const statusText = document.getElementById('status-text');
+    const reasonText = document.getElementById('reason-text');
+    const confText = document.getElementById('conf-text');
+    const resultCard = document.getElementById('result-card');
+    const statusDisplay = document.querySelector('.status-display');
+
+    function updateVals() {
+        vibVal.textContent = vibSlider.value;
+        tempVal.textContent = tempSlider.value;
+        updateChart(vibSlider.value, tempSlider.value);
+    }
+
+    vibSlider.addEventListener('input', updateVals);
+    tempSlider.addEventListener('input', updateVals);
+
+    btn.addEventListener('click', async () => {
+        // UI Loading State
+        statusDisplay.className = 'status-display loading';
+        statusText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+
+        try {
+            const response = await fetch('/predict_sensors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    vibration: vibSlider.value,
+                    temperature: tempSlider.value
+                })
+            });
+            const data = await response.json();
+
+            // Simulate slight delay for effect
+            setTimeout(() => {
+                if (data.status === 'FAULTY') {
+                    statusDisplay.className = 'status-display danger';
+                    statusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> FAULTY DETECTED';
+                } else {
+                    statusDisplay.className = 'status-display success';
+                    statusText.innerHTML = '<i class="fa-solid fa-check-circle"></i> HEALTHY';
+                }
+                reasonText.textContent = data.reason;
+                confText.textContent = data.confidence;
+            }, 500);
+
+        } catch (error) {
+            console.error(error);
+            statusText.textContent = "Error";
+        }
+    });
+
+    // Chart.js Setup
+    const ctx = document.getElementById('sensorChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Vibration', 'Temperature (Scaled / 10)'],
+            datasets: [{
+                label: 'Current Reading',
+                data: [2.0, 5.0],
+                backgroundColor: ['#3b82f6', '#f59e0b'],
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, max: 15 }
+            }
+        }
+    });
+
+    function updateChart(v, t) {
+        chart.data.datasets[0].data = [v, t / 10];
+        chart.update();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Stats Cards -->
+    <div class="stat-card" style="border-top: 4px solid var(--accent-blue);">
+        <div class="icon"><i class="fa-solid fa-server"></i></div>
+        <div class="info">
+            <h3>Total Scans</h3>
+            <p class="value">{{ stats.total }}</p>
+        </div>
+    </div>
+
+    <div class="stat-card" style="border-top: 4px solid var(--accent-red);">
+        <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="info">
+            <h3>Faults Detected</h3>
+            <p class="value">{{ stats.faults }}</p>
+        </div>
+    </div>
+
+    <div class="stat-card" style="border-top: 4px solid var(--accent-green);">
+        <div class="icon"><i class="fa-solid fa-check-circle"></i></div>
+        <div class="info">
+            <h3>Healthy Machines</h3>
+            <p class="value">{{ stats.healthy }}</p>
+        </div>
+    </div>
+
+    <div class="stat-card" style="border-top: 4px solid var(--accent-orange);">
+        <div class="icon"><i class="fa-solid fa-clock"></i></div>
+        <div class="info">
+            <h3>System Status</h3>
+            <p class="value" style="font-size: 1.2rem;">CALIBRATED</p>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card action-card">
+        <h2><i class="fa-solid fa-rocket"></i> Quick Actions</h2>
+        <div class="action-buttons">
+            <a href="/sensors" class="action-btn">
+                <i class="fa-solid fa-gauge-high"></i> Sensor Check
+            </a>
+            <a href="/visual" class="action-btn">
+                <i class="fa-solid fa-camera"></i> Visual Scan
+            </a>
+            <a href="/analytics" class="action-btn secondary">
+                <i class="fa-solid fa-chart-line"></i> View Reports
+            </a>
+        </div>
+    </div>
+
+    <!-- Live System Map (Decoration) -->
+    <div class="card map-card">
+        <h2><i class="fa-solid fa-network-wired"></i> System Map</h2>
+        <div class="system-map-visual">
+            <div class="node center"><i class="fa-solid fa-microchip"></i></div>
+            <div class="node satellite sat-1"><i class="fa-solid fa-video"></i></div>
+            <div class="node satellite sat-2"><i class="fa-solid fa-temperature-high"></i></div>
+            <div class="node satellite sat-3"><i class="fa-solid fa-wave-square"></i></div>
+        </div>
+        <p class="map-status">All nodes operational</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('page-title').textContent = "Mission Control";
+</script>
+{% endblock %}

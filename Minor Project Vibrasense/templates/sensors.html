@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="monitor-container">
+    <div class="control-panel card">
+        <h2><i class="fa-solid fa-sliders"></i> Input Parameters</h2>
+        <div class="input-group">
+            <label>
+                <span>Vibration (mm/s)</span>
+                <span id="vib-val" class="value-display">2.0</span>
+            </label>
+            <input type="range" id="vib-slider" min="0" max="10" step="0.1" value="2.0">
+            <div class="range-labels">
+                <span>0</span>
+                <span>Critical (5+)</span>
+                <span>10</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>
+                <span>Temperature (°C)</span>
+                <span id="temp-val" class="value-display">50.0</span>
+            </label>
+            <input type="range" id="temp-slider" min="20" max="150" step="1" value="50">
+            <div class="range-labels">
+                <span>20</span>
+                <span>Critical (80+)</span>
+                <span>150</span>
+            </div>
+        </div>
+
+        <div class="row" style="display: flex; gap: 1rem;">
+            <button id="analyze-btn" class="primary-btn" style="flex: 2;">
+                <i class="fa-solid fa-microchip"></i> Run Diagnostics
+            </button>
+            <button id="sim-btn" class="primary-btn secondary" style="flex: 1; border-color: var(--accent-blue);">
+                <i class="fa-solid fa-play"></i> Auto
+            </button>
+        </div>
+    </div>
+
+    <div class="results-panel">
+        <div class="status-card card" id="result-card"
+            style="display: flex; flex-direction: column; justify-content: center; text-align: center;">
+            <h3 style="margin-bottom: 2rem; color: var(--text-secondary);">MACHINE CONDITION</h3>
+
+            <div class="status-display waiting" style="padding: 3rem 1rem; border-radius: 12px; margin-bottom: 2rem;">
+                <span id="status-text" style="font-size: 3rem; font-weight: 800; display: block;">READY</span>
+            </div>
+
+            <div class="details"
+                style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                <div>
+                    <small>REASON</small>
+                    <div id="reason-text" style="font-size: 1.1rem; margin-top: 0.2rem;">-</div>
+                </div>
+                <div>
+                    <small>CONFIDENCE</small>
+                    <div id="conf-text"
+                        style="font-size: 1.1rem; color: var(--accent-blue); font-family: 'JetBrains Mono'; margin-top: 0.2rem;">
+                        -</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-card card">
+            <h3>Live Metrics</h3>
+            <canvas id="sensorChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Status Colors */
+    .status-display.waiting {
+        background: rgba(255, 255, 255, 0.03);
+        color: var(--text-secondary);
+    }
+
+    .status-display.loading {
+        background: rgba(59, 130, 246, 0.1);
+        color: var(--accent-blue);
+        animation: pulse 1.5s infinite;
+    }
+
+    .status-display.success {
+        background: linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.05) 100%);
+        color: var(--accent-green);
+        border: 1px solid rgba(34, 197, 94, 0.3);
+        text-shadow: 0 0 30px rgba(34, 197, 94, 0.3);
+    }
+
+    .status-display.danger {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.05) 100%);
+        color: var(--accent-red);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        text-shadow: 0 0 30px rgba(239, 68, 68, 0.3);
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('page-title').textContent = "Sensor Monitoring";
+
+    const vibSlider = document.getElementById('vib-slider');
+    const tempSlider = document.getElementById('temp-slider');
+    const vibVal = document.getElementById('vib-val');
+    const tempVal = document.getElementById('temp-val');
+    const btn = document.getElementById('analyze-btn');
+    const statusText = document.getElementById('status-text');
+    const reasonText = document.getElementById('reason-text');
+    const confText = document.getElementById('conf-text');
+    const resultCard = document.getElementById('result-card');
+    const statusDisplay = document.querySelector('.status-display');
+
+    function updateVals() {
+        vibVal.textContent = vibSlider.value;
+        tempVal.textContent = tempSlider.value;
+        if (window.chart) {
+            updateChart(vibSlider.value, tempSlider.value);
+        }
+    }
+
+    vibSlider.addEventListener('input', updateVals);
+    tempSlider.addEventListener('input', updateVals);
+
+    btn.addEventListener('click', async () => {
+        // UI Loading State
+        statusDisplay.className = 'status-display loading';
+        statusText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+
+        try {
+            const response = await fetch('/predict_sensors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    vibration: vibSlider.value,
+                    temperature: tempSlider.value
+                })
+            });
+            const data = await response.json();
+
+            // Simulate slight delay for effect
+            setTimeout(() => {
+                if (data.status === 'FAULTY') {
+                    statusDisplay.className = 'status-display danger';
+                    statusText.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> FAULTY DETECTED';
+                } else {
+                    statusDisplay.className = 'status-display success';
+                    statusText.innerHTML = '<i class="fa-solid fa-check-circle"></i> HEALTHY';
+                }
+                reasonText.textContent = data.reason;
+                confText.textContent = data.confidence;
+            }, 300);
+
+        } catch (error) {
+            console.error(error);
+            statusText.textContent = "Error";
+        }
+    });
+
+    // Chart.js Setup
+    const ctx = document.getElementById('sensorChart').getContext('2d');
+    window.chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Vibration', 'Temperature (Scaled / 10)'],
+            datasets: [{
+                label: 'Current Reading',
+                data: [2.0, 5.0],
+                backgroundColor: ['#3b82f6', '#f97316'],
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, max: 15, grid: { color: '#334155' } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    function updateChart(v, t) {
+        chart.data.datasets[0].data = [v, t / 10];
+        chart.update();
+    }
+
+    // Auto Simulation
+    const simBtn = document.getElementById('sim-btn');
+    let simInterval = null;
+
+    simBtn.addEventListener('click', () => {
+        if (simInterval) {
+            clearInterval(simInterval);
+            simInterval = null;
+            simBtn.innerHTML = '<i class="fa-solid fa-play"></i> Auto';
+            simBtn.classList.remove('active');
+        } else {
+            simBtn.innerHTML = '<i class="fa-solid fa-stop"></i> Stop';
+            simBtn.classList.add('active');
+
+            // Auto run every 2 seconds
+            simInterval = setInterval(() => {
+                // Randomize values
+                const v = (Math.random() * 8).toFixed(1);
+                const t = Math.floor(Math.random() * (120 - 40) + 40);
+
+                vibSlider.value = v;
+                tempSlider.value = t;
+                updateVals();
+                btn.click(); // Trigger analysis
+            }, 2000);
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="analytics-container">
+    <div class="card chart-panel">
+        <h2><i class="fa-solid fa-chart-pie"></i> Fault Distribution</h2>
+        <div class="chart-wrapper">
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card chart-panel">
+        <h2><i class="fa-solid fa-chart-line"></i> Machine Temperature Trends (Last 7 Days)</h2>
+        <div class="chart-wrapper">
+            <canvas id="lineChart"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('page-title').textContent = "Analytics Reports";
+
+    async function loadStats() {
+        try {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+
+            // Pie Chart
+            new Chart(document.getElementById('pieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Healthy', 'Faulty/Rusty'],
+                    datasets: [{
+                        data: [data.healthy, data.faults],
+                        backgroundColor: ['#22c55e', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Line Chart (Simulated Data for Demo)
+            // Line Chart (Real Sensor History)
+            const historyRes = await fetch('/api/sensor_history');
+            const historyData = await historyRes.json();
+
+            // Extract data
+            const labels = historyData.map(d => {
+                const date = new Date(d.timestamp);
+                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            });
+            const vibData = historyData.map(d => d.vibration);
+            const tempData = historyData.map(d => d.temperature);
+
+            new Chart(document.getElementById('lineChart'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Vibration',
+                            data: vibData,
+                            borderColor: '#3b82f6',
+                            yAxisID: 'y',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Temperature',
+                            data: tempData,
+                            borderColor: '#f97316',
+                            yAxisID: 'y1',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            grid: { color: '#334155' },
+                            ticks: { color: '#94a3b8' },
+                            title: { display: true, text: 'Vibration (mm/s)', color: '#3b82f6' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#94a3b8' },
+                            title: { display: true, text: 'Temperature (°C)', color: '#f97316' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+    loadStats();
+</script>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card history-card">
+    <div class="card-header">
+        <h2><i class="fa-solid fa-clock-rotate-left"></i> Scan History</h2>
+        <!-- <input type="text" placeholder="Search logs..." class="search-bar"> -->
+    </div>
+
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Type</th>
+                    <th>Result</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="{{ 'row-danger' if 'FAULTY' in log.result or 'RUSTY' in log.result else 'row-success' }}">
+                    <td>{{ log.timestamp }}</td>
+                    <td>
+                        <span class="type-badge {{ log.type }}">{{ log.type }}</span>
+                    </td>
+                    <td>
+                        <span
+                            class="status-marker {{ 'bad' if 'FAULTY' in log.result or 'RUSTY' in log.result else 'good' }}">
+                            {{ log.result }}
+                        </span>
+                    </td>
+                    <td class="details-cell">{{ log.details }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" style="text-align: center; padding: 2rem;">No logs found. Start scanning!</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('page-title').textContent = "Operation Logs";
+</script>
+{% endblock %}
